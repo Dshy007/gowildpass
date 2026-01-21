@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GoWild! Flight Finder</title>
+    <style>
+        /* -------------------------------------------------------------
+           Minimal CSS for clean, functional UI
+           ------------------------------------------------------------- */
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background: #f5f5f5;
+            color: #333;
+        }
+
+        h1 {
+            color: #00845a; /* Frontier green */
+            margin-bottom: 5px;
+        }
+
+        .subtitle {
+            color: #666;
+            margin-bottom: 30px;
+        }
+
+        /* Form styling */
+        .search-form {
+            background: white;
+            padding: 25px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            margin-bottom: 30px;
+        }
+
+        .form-row {
+            display: flex;
+            gap: 20px;
+            margin-bottom: 15px;
+            flex-wrap: wrap;
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            min-width: 150px;
+        }
+
+        label {
+            font-weight: 600;
+            margin-bottom: 5px;
+            font-size: 14px;
+        }
+
+        input[type="text"],
+        input[type="date"] {
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+
+        input:focus {
+            outline: none;
+            border-color: #00845a;
+        }
+
+        button {
+            background: #00845a;
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            font-size: 16px;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        button:hover {
+            background: #006644;
+        }
+
+        button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+
+        /* Progress indicator */
+        .progress-container {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            margin-bottom: 30px;
+            display: none;
+        }
+
+        .progress-bar {
+            height: 20px;
+            background: #e0e0e0;
+            border-radius: 10px;
+            overflow: hidden;
+            margin-bottom: 10px;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: #00845a;
+            transition: width 0.3s;
+        }
+
+        .progress-text {
+            font-size: 14px;
+            color: #666;
+        }
+
+        /* Results table */
+        .results-container {
+            background: white;
+            padding: 25px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            display: none;
+        }
+
+        .results-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+
+        .sort-controls {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .sort-controls select {
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        th, td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #eee;
+        }
+
+        th {
+            background: #f9f9f9;
+            font-weight: 600;
+            cursor: pointer;
+            user-select: none;
+        }
+
+        th:hover {
+            background: #f0f0f0;
+        }
+
+        th.sorted-asc::after {
+            content: " ▲";
+            font-size: 10px;
+        }
+
+        th.sorted-desc::after {
+            content: " ▼";
+            font-size: 10px;
+        }
+
+        tr:hover {
+            background: #fafafa;
+        }
+
+        .price {
+            font-weight: 600;
+            color: #00845a;
+        }
+
+        .total {
+            font-weight: 700;
+            color: #d4380d;
+        }
+
+        /* Error message */
+        .error {
+            background: #fff2f0;
+            border: 1px solid #ffccc7;
+            color: #cf1322;
+            padding: 15px;
+            border-radius: 4px;
+            margin-bottom: 20px;
+            display: none;
+        }
+
+        /* No results message */
+        .no-results {
+            text-align: center;
+            padding: 40px;
+            color: #666;
+        }
+    </style>
+</head>
+<body>
+    <h1>GoWild! Flight Finder</h1>
+    <p class="subtitle">Find the cheapest Frontier GoWild! one-way flights when you don't care where you go</p>
+
+    <!-- Error display -->
+    <div id="error" class="error"></div>
+
+    <!-- Search form -->
+    <div class="search-form">
+        <form id="searchForm">
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="origin">Origin Airport</label>
+                    <input type="text" id="origin" name="origin" value="MCI"
+                           maxlength="3" placeholder="e.g., MCI" required>
+                </div>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="outbound_date">Depart Date (one-way out)</label>
+                    <input type="date" id="outbound_date" name="outbound_date"
+                           value="{{ defaults.outbound_start }}" required>
+                </div>
+                <div class="form-group">
+                    <label for="return_date">Return Date (one-way back)</label>
+                    <input type="date" id="return_date" name="return_date"
+                           value="{{ defaults.return_start }}" required>
+                </div>
+            </div>
+
+            <button type="submit" id="searchBtn">Search Flights</button>
+        </form>
+    </div>
+
+    <!-- Progress indicator -->
+    <div id="progressContainer" class="progress-container">
+        <h3>Searching destinations...</h3>
+        <div class="progress-bar">
+            <div id="progressFill" class="progress-fill" style="width: 0%"></div>
+        </div>
+        <p id="progressText" class="progress-text">Initializing...</p>
+    </div>
+
+    <!-- Results -->
+    <div id="resultsContainer" class="results-container">
+        <div class="results-header">
+            <h3>Results (<span id="resultCount">0</span> destinations found)</h3>
+            <div class="sort-controls">
+                <label>Sort by:</label>
+                <select id="sortBy">
+                    <option value="total_cost">Total Cost</option>
+                    <option value="outbound_price">Outbound Price</option>
+                    <option value="return_price">Return Price</option>
+                    <option value="destination">Destination</option>
+                </select>
+            </div>
+        </div>
+        <table id="resultsTable">
+            <thead>
+                <tr>
+                    <th data-sort="destination">Destination</th>
+                    <th data-sort="outbound_date">Outbound Date</th>
+                    <th data-sort="outbound_price">Outbound Price</th>
+                    <th data-sort="return_date">Return Date</th>
+                    <th data-sort="return_price">Return Price</th>
+                    <th data-sort="total_cost">Total Cost</th>
+                </tr>
+            </thead>
+            <tbody id="resultsBody">
+            </tbody>
+        </table>
+        <div id="noResults" class="no-results" style="display: none;">
+            No GoWild! availability found for the selected dates.
+        </div>
+    </div>
+
+    <script>
+        // -------------------------------------------------------------
+        // Client-side JavaScript for search and results handling
+        // -------------------------------------------------------------
+
+        let searchResults = [];
+        let currentSort = { field: 'total_cost', ascending: true };
+
+        // Form submission handler
+        document.getElementById('searchForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const formData = new FormData(e.target);
+            const searchBtn = document.getElementById('searchBtn');
+            const progressContainer = document.getElementById('progressContainer');
+            const resultsContainer = document.getElementById('resultsContainer');
+            const errorDiv = document.getElementById('error');
+
+            // Reset UI
+            searchBtn.disabled = true;
+            errorDiv.style.display = 'none';
+            resultsContainer.style.display = 'none';
+            progressContainer.style.display = 'block';
+
+            try {
+                // Start search
+                const response = await fetch('/search', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                if (!response.ok) {
+                    const data = await response.json();
+                    throw new Error(data.error || 'Search failed');
+                }
+
+                // Poll for progress
+                pollProgress();
+
+            } catch (error) {
+                showError(error.message);
+                searchBtn.disabled = false;
+                progressContainer.style.display = 'none';
+            }
+        });
+
+        // Poll search progress
+        async function pollProgress() {
+            const progressFill = document.getElementById('progressFill');
+            const progressText = document.getElementById('progressText');
+
+            try {
+                const response = await fetch('/progress');
+                const data = await response.json();
+
+                if (data.error) {
+                    showError(data.error);
+                    resetUI();
+                    return;
+                }
+
+                if (data.in_progress) {
+                    const { current, total, destination } = data.progress;
+                    const percent = total > 0 ? (current / total * 100) : 0;
+                    progressFill.style.width = `${percent}%`;
+                    progressText.textContent = `Searching ${current}/${total}: ${destination}`;
+
+                    // Continue polling
+                    setTimeout(pollProgress, 1000);
+                } else {
+                    // Search complete, get results
+                    fetchResults();
+                }
+
+            } catch (error) {
+                showError('Failed to check progress');
+                resetUI();
+            }
+        }
+
+        // Fetch final results
+        async function fetchResults() {
+            try {
+                const response = await fetch('/results');
+                const data = await response.json();
+
+                if (data.error) {
+                    showError(data.error);
+                    resetUI();
+                    return;
+                }
+
+                searchResults = data.results || [];
+                displayResults();
+                resetUI();
+
+            } catch (error) {
+                showError('Failed to fetch results');
+                resetUI();
+            }
+        }
+
+        // Display results in table
+        function displayResults() {
+            const resultsContainer = document.getElementById('resultsContainer');
+            const resultsBody = document.getElementById('resultsBody');
+            const resultCount = document.getElementById('resultCount');
+            const noResults = document.getElementById('noResults');
+
+            resultsContainer.style.display = 'block';
+
+            if (searchResults.length === 0) {
+                resultsBody.innerHTML = '';
+                noResults.style.display = 'block';
+                resultCount.textContent = '0';
+                return;
+            }
+
+            noResults.style.display = 'none';
+            resultCount.textContent = searchResults.length;
+
+            // Sort results
+            sortResults();
+
+            // Build table rows
+            resultsBody.innerHTML = searchResults.map(r => `
+                <tr>
+                    <td><strong>${r.destination}</strong></td>
+                    <td>${formatDate(r.outbound_date)}</td>
+                    <td class="price">$${r.outbound_price.toFixed(2)}</td>
+                    <td>${formatDate(r.return_date)}</td>
+                    <td class="price">$${r.return_price.toFixed(2)}</td>
+                    <td class="total">$${r.total_cost.toFixed(2)}</td>
+                </tr>
+            `).join('');
+        }
+
+        // Sort results
+        function sortResults() {
+            const { field, ascending } = currentSort;
+
+            searchResults.sort((a, b) => {
+                let valA = a[field];
+                let valB = b[field];
+
+                if (typeof valA === 'string') {
+                    valA = valA.toLowerCase();
+                    valB = valB.toLowerCase();
+                }
+
+                if (valA < valB) return ascending ? -1 : 1;
+                if (valA > valB) return ascending ? 1 : -1;
+                return 0;
+            });
+        }
+
+        // Format date for display
+        function formatDate(dateStr) {
+            const date = new Date(dateStr + 'T00:00:00');
+            return date.toLocaleDateString('en-US', {
+                weekday: 'short',
+                month: 'short',
+                day: 'numeric'
+            });
+        }
+
+        // Show error message
+        function showError(message) {
+            const errorDiv = document.getElementById('error');
+            errorDiv.textContent = message;
+            errorDiv.style.display = 'block';
+        }
+
+        // Reset UI after search
+        function resetUI() {
+            document.getElementById('searchBtn').disabled = false;
+            document.getElementById('progressContainer').style.display = 'none';
+        }
+
+        // Sort dropdown handler
+        document.getElementById('sortBy').addEventListener('change', (e) => {
+            currentSort.field = e.target.value;
+            currentSort.ascending = true;
+            displayResults();
+        });
+
+        // Table header click sorting
+        document.querySelectorAll('th[data-sort]').forEach(th => {
+            th.addEventListener('click', () => {
+                const field = th.dataset.sort;
+
+                // Toggle direction if same field
+                if (currentSort.field === field) {
+                    currentSort.ascending = !currentSort.ascending;
+                } else {
+                    currentSort.field = field;
+                    currentSort.ascending = true;
+                }
+
+                // Update header styling
+                document.querySelectorAll('th').forEach(h => {
+                    h.classList.remove('sorted-asc', 'sorted-desc');
+                });
+                th.classList.add(currentSort.ascending ? 'sorted-asc' : 'sorted-desc');
+
+                // Update dropdown
+                document.getElementById('sortBy').value = field;
+
+                displayResults();
+            });
+        });
+    </script>
+</body>
+</html>

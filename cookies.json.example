@@ -1,0 +1,10 @@
+[
+    {
+        "name": "example_session_cookie",
+        "value": "YOUR_SESSION_VALUE_HERE",
+        "domain": ".flyfrontier.com",
+        "path": "/",
+        "secure": true,
+        "httpOnly": true
+    }
+]
